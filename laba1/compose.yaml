@@ -1,0 +1,55 @@
+name: notes-lab1
+x-backend: &backend
+  build: ./backend
+  depends_on:
+    db:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/api/health',timeout=3)"]
+    interval: 3s
+    timeout: 4s
+    retries: 20
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: labdb
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass
+    volumes:
+      - notes_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend1:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://labuser:labpass@db:5432/labdb
+      PORT: "5001"
+      INSTANCE_ID: backend1
+  backend2:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://labuser:labpass@db:5432/labdb
+      PORT: "5002"
+      INSTANCE_ID: backend2
+  nginx:
+    image: nginx:1.30.9-alpine
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/srv/notes:ro
+      - ./nginx/docs:/srv/docs:ro
+      - ./nginx/other:/srv/other:ro
+      - ./.local:/etc/nginx/local:ro
+    depends_on:
+      backend1:
+        condition: service_healthy
+      backend2:
+        condition: service_healthy
+volumes:
+  notes_data:
