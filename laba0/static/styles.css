@@ -1,0 +1,27 @@
+:root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; color: #172033; background: #f3f6fb; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; padding: 64px 20px; }
+.shell { width: min(760px, 100%); margin: 0 auto; }
+.eyebrow { color: #5574bd; font-size: 11px; letter-spacing: .16em; font-weight: 800; }
+h1 { margin: 12px 0 6px; font-size: clamp(36px, 7vw, 52px); letter-spacing: -.045em; }
+.subtitle { margin: 0; color: #738096; }
+.panel { margin-top: 34px; padding: 24px; background: white; border: 1px solid #e6ebf3; border-radius: 18px; box-shadow: 0 12px 32px #263b6410; }
+label { display: block; margin-bottom: 10px; font-weight: 700; font-size: 14px; }
+.composer { display: flex; gap: 10px; }
+input { min-width: 0; flex: 1; padding: 14px 15px; border: 1px solid #dce3ee; border-radius: 10px; font: inherit; outline: none; }
+input:focus { border-color: #6685d0; box-shadow: 0 0 0 3px #6685d01c; }
+button { border: 0; border-radius: 10px; padding: 0 20px; color: white; background: #3159b8; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover { background: #25499e; }
+.message { min-height: 18px; margin: 9px 0 0; color: #b04444; font-size: 13px; }
+.notes-section { margin-top: 34px; }
+.section-heading { display: flex; align-items: center; gap: 12px; }
+h2 { margin: 0; font-size: 19px; }
+.count { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 20px; background: #e6edfc; color: #3159b8; font-size: 12px; font-weight: 800; }
+.notes-list { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+.note { padding: 16px 18px; border: 1px solid #e6ebf3; border-radius: 12px; background: white; display: flex; justify-content: space-between; gap: 16px; }
+.note p { margin: 0; overflow-wrap: anywhere; }
+.note time { flex: 0 0 auto; color: #8994a6; font-size: 12px; }
+.empty { padding: 28px; text-align: center; color: #8994a6; background: #ffffff80; border: 1px dashed #d7dfeb; border-radius: 12px; }
+footer { margin-top: 44px; color: #8a95a6; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #39a77b; }
+@media (max-width: 560px) { body { padding: 36px 16px; } .composer { flex-direction: column; } button { padding: 13px; } .note { flex-direction: column; gap: 8px; } }
