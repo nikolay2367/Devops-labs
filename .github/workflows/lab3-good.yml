@@ -1,0 +1,152 @@
+
+Загрузка более ранних сообщений…
+дальше
+Теперь запусти плохой пайплайн:
+Перейди во вкладку Actions.
+Слева выбери Lab 3 - bad pipeline.
+Нажми Run workflow.
+Выбери ветку main.
+Нажми зелёную кнопку Run workflow.
+Дождись завершения.
+Зелёный — сборка прошла.
+Красный — возникла ошибка.
+Плохой пайплайн должен успешно собраться, несмотря на отсутствие тестирования и проверки безопасности.
+Пришли скриншот результата.
+Снимок экрана 2026-12-25 в 23.35.00.png
+Отлично! Success
+Плохой пайплайн успешно выполнен за 40 секунд. Скриншот подходит для отчёта.
+Теперь добавляем хороший пайплайн
+Перейди во вкладку Code.
+Нажми Add file → Create new file.
+В поле названия файла введи:
+.github/workflows/lab3-good.yml
+Открой файл lab3-good.yml из последнего скачанного архива и скопируй всё его содержимое на GitHub.
+Нажми Commit changes.
+Название коммита:
+Добавление хорошего CI/CD пайплайна
+Убедись также, что на GitHub загружен файл laba3/count_vulnerabilities.py — он необходим для Trivy.
+После сохранения открой Actions и пришли скриншот.
+если нет его в скаченном архиве
+Вот оба файла отдельно:
+Скачать
+Куда добавить на GitHub
+count_vulnerabilities.py
+laba3/count_vulnerabilities.py
+lab3-good.yml
+.github/workflows/lab3-good.yml
+Сначала добавь Python-файл, затем хороший пайплайн.
+Для второго файла название коммита: «Добавление хорошего CI/CD пайплайна».
+После сохранения перейди в Actions.
+
+count_vulnerabilities.py
+
+lab3-good.yml
+я могу добавить хороший пнплайн также как плохой
+Да, точно так же, как плохой.
+На GitHub открой Code → Add file → Create new file.
+Укажи название:
+.github/workflows/lab3-good.yml
+Вставь весь код из скачанного файла lab3-good.yml.
+Нажми Commit changes.
+Название коммита: Добавление хорошего пайплайна.
+Плохой пайплайн не удаляй — должны остаться оба.
+После сохранения хороший пайплайн запустится автоматически.
+
+
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+name: Lab 3 - good CI/CD
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'laba2 2/**'
+      - 'laba3/**'
+      - '.github/workflows/lab3-good.yml'
+  workflow_dispatch:
+    inputs:
+      vulnerable:
+        type: boolean
+        default: false
+        description: 'Scan deliberately old fat base (never publish)'
+      local_deploy:
+        type: boolean
+        default: false
+        description: 'Deploy to dedicated self-hosted runner (private repository only)'
+permissions:
+  contents: read
+concurrency:
+  group: notes-lab3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: "laba2 2/backend/requirements.txt"
+      - name: Install dependencies
+        run: python -m pip install -r "laba2 2/backend/requirements.txt"
+      - name: Syntax and tests
+        working-directory: "laba2 2/backend"
+        run: |
+          python -m compileall -q app.py test_app.py
+          python -m unittest -v
+
+  build_scan_publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
