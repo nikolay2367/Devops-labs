@@ -1,0 +1,8 @@
+# Учебный антипример: плавающий тег, большой образ, root,
+# COPY всего контекста до установки зависимостей, кеш pip остаётся.
+ARG BAD_BASE=python:3.12
+FROM ${BAD_BASE}
+WORKDIR /app
+COPY . .
+RUN pip install -r requirements.txt
+CMD ["python", "app.py"]
