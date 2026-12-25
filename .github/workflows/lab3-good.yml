@@ -1,0 +1,221 @@
+name: Lab 3 - good pipeline
+
+"on":
+  push:
+    branches:
+      - main
+    paths:
+      - 'laba2 2/**'
+      - 'laba3/**'
+      - '.github/workflows/lab3-good.yml'
+  workflow_dispatch:
+    inputs:
+      vulnerable:
+        description: "Check old Docker image"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'laba2 2/backend/requirements.txt'
+
+      - name: Install dependencies
+        run: |
+          pip install -r "laba2 2/backend/requirements.txt"
+
+      - name: Run tests
+        working-directory: 'laba2 2/backend'
+        run: |
+          python -m compileall -q app.py test_app.py
+          python -m unittest -v test_app
+
+  build_scan_publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Prepare image tag
+        id: meta
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          echo "image=ghcr.io/${repo}/notes:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3.11.1
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6.18.0
+        with:
+          context: './laba2 2/backend'
+          file: ${{ inputs.vulnerable && './laba2 2/backend/Dockerfile.bad' || './laba2 2/backend/Dockerfile.good' }}
+          build-args: ${{ inputs.vulnerable && 'BAD_BASE=python:3.12.0-bookworm' || '' }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.image }}
+          cache-from: type=gha,scope=notes-${{ inputs.vulnerable && 'bad' || 'good' }}
+          cache-to: type=gha,mode=max,scope=notes-${{ inputs.vulnerable && 'bad' || 'good' }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - name: Trivy scan
+        id: scan
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          mkdir -p laba3/evidence
+
+          docker save "$IMAGE" -o "$RUNNER_TEMP/notes-image.tar"
+
+          docker run --rm \
+            -v "$RUNNER_TEMP/notes-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            -v "$GITHUB_WORKSPACE/laba3/evidence:/out" \
+            ghcr.io/aquasecurity/trivy:0.74.0 image \
+            --input /scan/image.tar \
+            --scanners vuln \
+            --format json \
+            --output /out/trivy.json \
+            --exit-code 0
+
+          python3 laba3/count_vulnerabilities.py \
+            laba3/evidence/trivy.json \
+            | tee laba3/evidence/severity.txt
+
+          cat laba3/evidence/severity.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Security gate
+        run: |
+          docker run --rm \
+            -v "$RUNNER_TEMP/notes-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            ghcr.io/aquasecurity/trivy:0.74.0 image \
+            --input /scan/image.tar \
+            --scanners vuln \
+            --skip-db-update \
+            --severity CRITICAL \
+            --exit-code 1
+
+      - name: Save Trivy report
+        if: ${{ always() && steps.scan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: trivy-report-${{ inputs.vulnerable && 'before' || 'after' }}
+          path: laba3/evidence/
+          if-no-files-found: warn
+
+      - name: Publish image to GHCR
+        if: ${{ success() && !inputs.vulnerable }}
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+          docker push "$IMAGE"
+
+          docker logout ghcr.io
+
+  deploy:
+    needs: build_scan_publish
+    if: ${{ success() && !inputs.vulnerable }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+      packages: read
+
+    env:
+      BACKEND_IMAGE: ${{ needs.build_scan_publish.outputs.image }}
+      FRONTEND_PORT: '8090'
+      COMPOSE_PROJECT_NAME: notes-lab3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Generate database password
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "LAB_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Pull published image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+          docker pull "$BACKEND_IMAGE"
+
+          docker logout ghcr.io
+
+      - name: Deploy Docker Compose
+        working-directory: 'laba2 2'
+        run: |
+          docker compose pull db
+          docker compose build frontend
+          docker compose up -d --no-build --wait
+          docker compose ps
+
+      - name: Check live application
+        run: |
+          curl -fsS --retry 12 --retry-delay 2 \
+            --retry-connrefused \
+            http://127.0.0.1:8090/api/health
+
+          echo
+
+          curl -fsS http://127.0.0.1:8090/ \
+            -o /dev/null
+
+          curl -fsS \
+            -H 'Content-Type: application/json' \
+            -d '{"content":"CI/CD smoke test"}' \
+            http://127.0.0.1:8090/api/notes
+
+          echo
+
+          curl -fsS http://127.0.0.1:8090/api/notes \
+            | grep -F 'CI/CD smoke test'
+
+          echo "PASS: Application is healthy"
+
+      - name: Show logs on failure
+        if: ${{ failure() }}
+        working-directory: 'laba2 2'
+        run: docker compose logs --tail=100
+
+      - name: Cleanup
+        if: ${{ always() }}
+        working-directory: 'laba2 2'
+        run: docker compose down -v
