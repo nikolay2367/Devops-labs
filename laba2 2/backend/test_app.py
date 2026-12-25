@@ -46,7 +46,7 @@ class NotesTests(unittest.TestCase):
         # Для демонстрации красного CI намеренно замените ожидаемый 200 на 500.
         with patch("app.get_connection"):
             result = self.client.get("/api/health")
-            self.assertEqual(result.status_code, 200)
+           self.assertEqual(result.status_code, 500)
 
 if __name__ == "__main__":
     unittest.main()
