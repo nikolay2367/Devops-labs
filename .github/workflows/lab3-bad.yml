@@ -1,0 +1,14 @@
+name: Lab 3 - bad pipeline
+
+on:
+  workflow_dispatch:
+
+jobs:
+  naive_build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -f "laba2 2/backend/Dockerfile.bad" -t notes:latest "laba2 2/backend"
+      - name: Show image
+        run: docker image ls notes
