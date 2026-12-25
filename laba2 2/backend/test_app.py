@@ -42,11 +42,14 @@ class NotesTests(unittest.TestCase):
         with patch("app.get_connection", side_effect=RuntimeError("DB down")):
             self.assertEqual(self.client.get("/api/health").status_code, 503)
 
-    def test_pipeline_demo(self):
-        # Для демонстрации красного CI намеренно замените ожидаемый 200 на 500.
+        def test_pipeline_demo(self):
         with patch("app.get_connection"):
             result = self.client.get("/api/health")
-           self.assertEqual(result.status_code, 500)
+            self.assertEqual(result.status_code, 500)
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 if __name__ == "__main__":
     unittest.main()
