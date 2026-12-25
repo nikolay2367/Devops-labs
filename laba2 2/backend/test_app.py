@@ -62,7 +62,7 @@ class NotesTests(unittest.TestCase):
     def test_pipeline_demo(self):
         with patch("app.get_connection"):
             response = self.client.get("/api/health")
-            self.assertEqual(response.status_code, 500)
+            self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":
